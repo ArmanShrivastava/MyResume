@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arman Shrivastava — MLOps Engineer</title>
+<meta name="description" content="MLOps & DevOps Engineer. AKS, Triton, CUDA, MLflow, Terraform. Interactive 3D portfolio.">
+<meta property="og:title" content="Arman Shrivastava — MLOps Engineer">
+<meta property="og:image" content="https://bruno-simon.com/social/share-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+:root{
+  --green:#00ff88;--blue:#00b4ff;--purple:#7c3aed;
+  --yellow:#ffd700;--red:#ff4444;--pink:#ff6b6b;
+  --text:#e2e8f0;--dim:#7a8fa6;--bg:#050a12;
+  --surface:rgba(8,14,26,0.96);--border:rgba(0,255,136,0.15);
+  --mono:'JetBrains Mono',monospace;--sans:'Inter',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--sans);color:var(--text)}
+canvas{display:block;position:fixed;top:0;left:0;width:100%;height:100%}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:rgba(0,255,136,0.3);border-radius:2px}
+
+/* ── LOADING ───────────────────────────────── */
+#loading{
+  position:fixed;inset:0;z-index:200;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  transition:opacity 0.9s ease;
+}
+#loading.out{opacity:0;pointer-events:none}
+.lt-win{
+  width:440px;max-width:92vw;
+  background:rgba(13,22,38,0.95);border:1px solid rgba(0,255,136,0.25);
+  border-radius:12px;overflow:hidden;
+  box-shadow:0 0 80px rgba(0,255,136,0.08);
+}
+.lt-bar{
+  background:#0d1626;padding:.55rem 1rem;display:flex;gap:.4rem;align-items:center;
+  border-bottom:1px solid rgba(0,255,136,0.08);
+}
+.lt-dot{width:11px;height:11px;border-radius:50%}
+.lt-title{font-family:var(--mono);font-size:.72rem;color:var(--dim);margin:0 auto}
+.lt-body{padding:1.4rem 1.6rem;font-family:var(--mono);font-size:.8rem;line-height:2.1;min-height:190px}
+.lt-line .ok{color:var(--green)}
+.lt-line .cmd{color:var(--text)}
+.lt-line .dim{color:var(--dim)}
+.lt-prog{margin:0 1.6rem 1.4rem;height:3px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden}
+.lt-bar2{height:100%;background:linear-gradient(90deg,var(--green),var(--blue));width:0%;transition:width .4s ease;border-radius:2px}
+
+/* ── LABEL RENDERER ────────────────────────── */
+#css2d{position:fixed;top:0;left:0;pointer-events:none;z-index:5}
+/* ── INTERACTION LAYER ─────────────────────── */
+#interact{position:fixed;top:0;left:0;width:100%;height:100%;z-index:6;cursor:grab;background:transparent}
+#interact:active{cursor:grabbing}
+.nlabel{pointer-events:none;user-select:none}
+.nlabel-inner{
+  font-family:var(--mono);font-size:.7rem;font-weight:600;
+  padding:.3rem .8rem;border-radius:4px;
+  background:rgba(5,10,18,0.88);border:1px solid currentColor;
+  letter-spacing:1.5px;text-transform:uppercase;
+  display:block;white-space:nowrap;
+  transform:translateY(-28px);
+  transition:all .2s;
+}
+
+/* ── TOPBAR ────────────────────────────────── */
+#topbar{
+  position:fixed;top:0;left:0;right:0;z-index:50;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 2rem;height:54px;
+  background:rgba(5,10,18,0.75);backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(0,255,136,0.07);
+  opacity:0;transition:opacity .6s;
+}
+#topbar.show{opacity:1}
+.tb-brand{font-family:var(--mono);font-size:.9rem;color:var(--green);font-weight:600}
+.tb-brand span{color:var(--blue)}
+.tb-links{display:flex;gap:1.5rem}
+.tb-links a{
+  font-family:var(--mono);font-size:.72rem;color:var(--dim);
+  text-decoration:none;transition:color .2s;cursor:pointer;
+}
+.tb-links a:hover{color:var(--green)}
+.tb-status{font-family:var(--mono);font-size:.7rem;color:var(--dim);display:flex;align-items:center;gap:.5rem}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── HINT ──────────────────────────────────── */
+#hint{
+  position:fixed;bottom:1.8rem;left:50%;transform:translateX(-50%);z-index:50;
+  font-family:var(--mono);font-size:.72rem;color:var(--dim);
+  background:rgba(13,22,38,0.82);backdrop-filter:blur(8px);
+  border:1px solid rgba(255,255,255,0.07);border-radius:20px;
+  padding:.45rem 1.3rem;white-space:nowrap;
+  opacity:0;transition:opacity .6s;
+}
+#hint.show{opacity:1}
+#hint span{color:var(--green)}
+
+/* ── PANEL ─────────────────────────────────── */
+#panel{
+  position:fixed;right:0;top:0;bottom:0;width:490px;max-width:100vw;z-index:60;
+  background:rgba(6,11,21,0.97);backdrop-filter:blur(24px);
+  border-left:1px solid rgba(0,255,136,0.12);
+  transform:translateX(100%);transition:transform .42s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+#panel.open{transform:translateX(0)}
+.ph{
+  padding:1.5rem 1.5rem 1.1rem;border-bottom:1px solid rgba(255,255,255,0.05);
+  display:flex;align-items:flex-start;justify-content:space-between;flex-shrink:0;
+}
+.ph-lbl{font-family:var(--mono);font-size:.68rem;letter-spacing:3px;text-transform:uppercase;margin-bottom:.25rem}
+.ph-title{font-size:1.5rem;font-weight:900;color:#fff}
+.ph-close{
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.09);
+  border-radius:6px;width:32px;height:32px;display:flex;align-items:center;
+  justify-content:center;cursor:pointer;color:var(--dim);font-size:.8rem;
+  transition:all .2s;flex-shrink:0;
+}
+.ph-close:hover{background:rgba(255,255,255,0.1);color:#fff}
+.pb{
+  flex:1;overflow-y:auto;padding:1.5rem;
+  scrollbar-width:thin;scrollbar-color:rgba(0,255,136,0.2) transparent;
+}
+
+/* ── PANEL CONTENT ATOMS ───────────────────── */
+.pb h3{font-size:.9rem;font-weight:700;color:#fff;font-family:var(--mono);margin:1.4rem 0 .7rem}
+.pb h3:first-child{margin-top:0}
+.pb p{font-size:.85rem;color:var(--dim);line-height:1.8;margin-bottom:.8rem}
+.tags{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0}
+.tag{font-family:var(--mono);font-size:.68rem;padding:.22rem .6rem;border-radius:4px;border:1px solid rgba(255,255,255,0.09);color:var(--dim)}
+.tag.g{border-color:rgba(0,255,136,.3);color:var(--green);background:rgba(0,255,136,.05)}
+.tag.b{border-color:rgba(0,180,255,.3);color:var(--blue);background:rgba(0,180,255,.05)}
+.tag.p{border-color:rgba(124,58,237,.3);color:#a78bfa;background:rgba(124,58,237,.05)}
+.tag.y{border-color:rgba(255,215,0,.3);color:var(--yellow);background:rgba(255,215,0,.05)}
+.tag.r{border-color:rgba(255,68,68,.3);color:#ff8888;background:rgba(255,68,68,.05)}
+
+/* Stats */
+.sbar{display:flex;gap:1.5rem;flex-wrap:wrap;margin:1rem 0}
+.snum{font-family:var(--mono);font-size:1.5rem;font-weight:700;color:var(--green);display:block}
+.slbl{font-family:var(--mono);font-size:.62rem;color:var(--dim)}
+
+/* Timeline */
+.tl{position:relative;padding-left:1.5rem}
+.tl::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;
+  background:linear-gradient(180deg,var(--green),var(--blue),var(--purple))}
+.tli{position:relative;margin-bottom:1.4rem;background:rgba(255,255,255,0.03);
+  border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:.9rem}
+.tli::before{content:'';position:absolute;left:-1.75rem;top:.9rem;
+  width:12px;height:12px;border-radius:50%;border:2px solid var(--green);background:var(--bg)}
+.tli.cur::before{background:var(--green)}
+.tli-role{font-weight:700;color:#fff;font-size:.88rem;font-family:var(--mono)}
+.tli-co{color:var(--green);font-family:var(--mono);font-size:.78rem;margin:.2rem 0}
+.tli-per{
+  font-family:var(--mono);font-size:.68rem;color:var(--dim);
+  border:1px solid rgba(255,255,255,0.09);border-radius:4px;
+  padding:.12rem .45rem;display:inline-block;margin-bottom:.55rem
+}
+.tli ul{list-style:none}
+.tli ul li{font-size:.78rem;color:var(--dim);padding:.22rem 0;
+  display:flex;gap:.5rem;line-height:1.5}
+.tli ul li::before{content:'▶';color:var(--green);font-size:.52rem;margin-top:.35rem;flex-shrink:0}
+
+/* Project cards */
+.pc{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);
+  border-radius:10px;padding:1rem;margin-bottom:.9rem;position:relative;overflow:hidden}
+.pc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,var(--green),var(--blue))}
+.pc-name{font-weight:700;color:#fff;font-family:var(--mono);font-size:.88rem;margin-bottom:.35rem}
+.pc-desc{font-size:.78rem;color:var(--dim);line-height:1.6;margin-bottom:.6rem}
+.pbadge{display:inline-block;font-family:var(--mono);font-size:.62rem;
+  padding:.12rem .5rem;border-radius:4px;margin-bottom:.5rem}
+.pbadge.done{background:rgba(0,255,136,.1);color:var(--green)}
+.pbadge.wip{background:rgba(255,215,0,.1);color:var(--yellow);animation:pulse 2s infinite}
+.gh-link{font-family:var(--mono);font-size:.72rem;color:var(--dim);text-decoration:none;
+  display:inline-flex;align-items:center;gap:.4rem;margin-top:.4rem;transition:color .2s}
+.gh-link:hover{color:var(--green)}
+
+/* Skill cats */
+.scat{margin-bottom:.9rem}
+.scat-title{font-family:var(--mono);font-size:.7rem;color:var(--dim);
+  margin-bottom:.45rem;display:flex;align-items:center;gap:.5rem}
+.scat-title i{color:var(--green)}
+
+/* Contact */
+.clinks{list-style:none;margin-bottom:1.2rem}
+.clinks li{display:flex;align-items:center;gap:.8rem;padding:.55rem 0;
+  border-bottom:1px solid rgba(255,255,255,0.04);font-family:var(--mono);font-size:.8rem}
+.clinks i{color:var(--green);width:18px;text-align:center}
+.clinks a{color:var(--dim);text-decoration:none;transition:color .2s}
+.clinks a:hover{color:var(--green)}
+.cfi,.cfta{
+  width:100%;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.09);
+  border-radius:6px;padding:.6rem .9rem;color:var(--text);font-family:var(--sans);
+  font-size:.83rem;outline:none;transition:border-color .2s;margin-bottom:.7rem
+}
+.cfi:focus,.cfta:focus{border-color:var(--green)}
+.cfta{min-height:85px;resize:vertical}
+.cflbl{font-family:var(--mono);font-size:.68rem;color:var(--dim);margin-bottom:.3rem;display:block}
+.btn-send{
+  width:100%;background:var(--green);color:#050a12;border:none;border-radius:6px;
+  padding:.7rem;font-family:var(--mono);font-size:.85rem;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:.5rem;transition:all .2s
+}
+.btn-send:hover{background:#00ffaa;box-shadow:0 0 20px rgba(0,255,136,.4)}
+
+/* YouTube card */
+.ytcard{
+  background:linear-gradient(135deg,rgba(255,0,0,.1),rgba(8,14,26,.95));
+  border:1px solid rgba(255,68,68,.22);border-radius:10px;padding:1.5rem;text-align:center;
+}
+.yticon{font-size:2.8rem;color:#ff0000;margin-bottom:.7rem}
+.ytname{font-size:1.1rem;font-weight:800;color:#fff;font-family:var(--mono);margin-bottom:.4rem}
+.ytdesc{font-size:.8rem;color:var(--dim);line-height:1.7;margin-bottom:1rem}
+.ytbtn{
+  display:inline-flex;align-items:center;gap:.5rem;background:#ff0000;
+  color:#fff;padding:.6rem 1.4rem;border-radius:6px;text-decoration:none;
+  font-family:var(--mono);font-size:.8rem;font-weight:600;transition:all .2s
+}
+.ytbtn:hover{background:#cc0000;box-shadow:0 0 20px rgba(255,0,0,.4)}
+
+/* ── CURSOR ─────────────────────────────────── */
+#cur{
+  position:fixed;pointer-events:none;z-index:999;
+  width:18px;height:18px;border-radius:50%;
+  border:1.5px solid rgba(0,255,136,.5);
+  transform:translate(-50%,-50%);
+  transition:width .2s,height .2s,border-color .2s,background .2s;
+  mix-blend-mode:screen;
+}
+#cur.h{width:36px;height:36px;border-color:var(--green);background:rgba(0,255,136,.04)}
+
+@media(max-width:640px){
+  #panel{width:100vw}
+  .tb-links{display:none}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading">
+  <div class="lt-win">
+    <div class="lt-bar">
+      <div class="lt-dot" style="background:#ff5f57"></div>
+      <div class="lt-dot" style="background:#ffbd2e"></div>
+      <div class="lt-dot" style="background:#28c840"></div>
+      <div class="lt-title">arman@mlops-control-plane ~ bash</div>
+    </div>
+    <div class="lt-body" id="lt-body"></div>
+    <div class="lt-prog"><div class="lt-bar2" id="lp"></div></div>
+  </div>
+</div>
+
+<!-- CUSTOM CURSOR -->
+<div id="cur"></div>
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="tb-brand">&gt; <span>arman</span>.sh</div>
+  <div class="tb-links">
+    <a onclick="openPanel('about')">about</a>
+    <a onclick="openPanel('skills')">skills</a>
+    <a onclick="openPanel('experience')">experience</a>
+    <a onclick="openPanel('projects')">projects</a>
+    <a onclick="openPanel('academy')">academy</a>
+    <a onclick="openPanel('contact')">contact</a>
+  </div>
+  <div class="tb-status"><div class="pdot"></div><span>CONTROL PLANE ONLINE</span></div>
+</div>
+
+<!-- HINT -->
+<div id="hint">
+  <span>Drag</span> to orbit &nbsp;·&nbsp;
+  <span>Click a node</span> to explore &nbsp;·&nbsp;
+  <span>Scroll</span> to zoom
+</div>
+
+<!-- INTERACTION LAYER (catches all 3D mouse events) -->
+<div id="interact"></div>
+
+<!-- PANEL -->
+<div id="panel">
+  <div class="ph" id="ph">
+    <div>
+      <div class="ph-lbl" id="ph-lbl"></div>
+      <div class="ph-title" id="ph-title"></div>
+    </div>
+    <div class="ph-close" onclick="closePanel()"><i class="fas fa-times"></i></div>
+  </div>
+  <div class="pb" id="pb"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls }   from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer }  from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass }      from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+/* ═══════════════════════════════════════════════
+   LOADING TERMINAL
+═══════════════════════════════════════════════ */
+const ltBody = document.getElementById('lt-body');
+const lpBar  = document.getElementById('lp');
+const LINES = [
+  { html:'<span class="dim">$</span> kubectl cluster-info', p:0 },
+  { html:'<span class="ok">✓</span> Kubernetes control-plane is running at <span class="cmd">mlops.k8s.arman.sh</span>', p:18 },
+  { html:'<span class="ok">✓</span> Mounting GPU nodes — nvidia-dcgm, triton-server, pytorch-ddp', p:34 },
+  { html:'<span class="ok">✓</span> MLflow tracking server ready · Feast feature store online', p:50 },
+  { html:'<span class="ok">✓</span> Airflow KubernetesExecutor DAGs scheduled', p:64 },
+  { html:'<span class="ok">✓</span> WebGL scene compiled — bloom ON · CSS2D labels mounted', p:80 },
+  { html:'<span class="ok">✓</span> <span class="cmd">arman.sh — ENTER THE CONTROL PLANE</span>', p:100 },
+];
+let li = 0;
+function nextLine(){
+  if(li >= LINES.length) return;
+  const l = LINES[li++];
+  const d = document.createElement('div'); d.className='lt-line'; d.innerHTML = l.html;
+  ltBody.appendChild(d);
+  lpBar.style.width = l.p + '%';
+  if(li < LINES.length) setTimeout(nextLine, 360);
+  else setTimeout(revealScene, 700);
+}
+setTimeout(nextLine, 300);
+function revealScene(){
+  document.getElementById('loading').classList.add('out');
+  document.getElementById('topbar').classList.add('show');
+  document.getElementById('hint').classList.add('show');
+  setTimeout(()=>{ document.getElementById('loading').style.display='none'; }, 950);
+}
+
+/* ═══════════════════════════════════════════════
+   RENDERER + SCENE + CAMERA
+═══════════════════════════════════════════════ */
+const W = ()=>window.innerWidth, H = ()=>window.innerHeight;
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(W(), H());
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+document.body.appendChild(renderer.domElement);
+
+const css2d = new CSS2DRenderer();
+css2d.setSize(W(), H());
+css2d.domElement.id = 'css2d';
+document.body.appendChild(css2d.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050a12);
+scene.fog = new THREE.FogExp2(0x050a12, 0.036);
+
+const camera = new THREE.PerspectiveCamera(58, W()/H(), 0.1, 200);
+camera.position.set(0, 5, 16);
+
+/* ── BLOOM ── */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(W(), H()), 1.0, 0.55, 0.08);
+composer.addPass(bloom);
+
+/* ── ORBIT CONTROLS ── */
+const interactEl = document.getElementById('interact');
+const controls = new OrbitControls(camera, interactEl);
+controls.enableDamping  = true;
+controls.dampingFactor  = 0.055;
+controls.minDistance    = 4;
+controls.maxDistance    = 28;
+controls.autoRotate     = true;
+controls.autoRotateSpeed = 0.5;
+controls.target.set(0,0,0);
+
+/* ═══════════════════════════════════════════════
+   LIGHTS
+═══════════════════════════════════════════════ */
+scene.add(new THREE.AmbientLight(0x0d1a2e, 3));
+const pl1 = new THREE.PointLight(0x00ff88, 4, 22); pl1.position.set(-5,3,2); scene.add(pl1);
+const pl2 = new THREE.PointLight(0x00b4ff, 3, 22); pl2.position.set(5,-2,-4); scene.add(pl2);
+const pl3 = new THREE.PointLight(0x7c3aed, 2, 18); pl3.position.set(0,6,-3); scene.add(pl3);
+
+/* ═══════════════════════════════════════════════
+   STAR FIELD
+═══════════════════════════════════════════════ */
+{
+  const N = 3500;
+  const pos = new Float32Array(N*3);
+  for(let i=0;i<N;i++){
+    pos[i*3]  = (Math.random()-.5)*180;
+    pos[i*3+1]= (Math.random()-.5)*180;
+    pos[i*3+2]= (Math.random()-.5)*180;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  scene.add(new THREE.Points(g, new THREE.PointsMaterial({color:0x6688aa,size:.1,transparent:true,opacity:.7,sizeAttenuation:true})));
+}
+
+/* ═══════════════════════════════════════════════
+   SCROLL RAY — glowing sine curve on right edge
+═══════════════════════════════════════════════ */
+// We'll draw a custom ray using CSS + JS since it's a UI element
+const raySVG = document.createElementNS('http://www.w3.org/2000/svg','svg');
+Object.assign(raySVG.style,{
+  position:'fixed',right:'0',top:'0',width:'70px',height:'100vh',
+  pointerEvents:'none',zIndex:'20',overflow:'visible'
+});
+raySVG.innerHTML = `
+  <defs>
+    <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#00ff88" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#00ff88"/>
+      <stop offset="60%" stop-color="#00b4ff"/>
+      <stop offset="100%" stop-color="#00b4ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <path id="rpath" fill="none" stroke="url(#rg)" stroke-width="1.5"
+    d="M35,0 C10,160 60,320 35,480 C10,640 60,720 35,800"
+    style="filter:url(#glow);stroke-dasharray:2200;stroke-dashoffset:2200"/>
+  <circle id="rdot" cx="35" cy="0" r="5" fill="#00ff88"
+    style="filter:url(#glow);display:none"/>
+`;
+document.body.appendChild(raySVG);
+const rpath = document.getElementById('rpath');
+const rdot  = document.getElementById('rdot');
+window.addEventListener('scroll',()=>{}, {passive:true});
+function updateRay(){
+  const prog = Math.min(window.scrollY / (document.body.scrollHeight - window.innerHeight || 1), 1);
+  rpath.style.strokeDashoffset = 2200*(1-prog);
+  if(prog > 0.01){
+    rdot.style.display='block';
+    const y = prog * 800;
+    const x = 35 + 25*Math.sin(y/120);
+    rdot.setAttribute('cx', x); rdot.setAttribute('cy', y);
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   HUB — center glowing sphere
+═══════════════════════════════════════════════ */
+const hub = new THREE.Group();
+scene.add(hub);
+
+const hubCore = new THREE.Mesh(
+  new THREE.SphereGeometry(1.0, 32, 32),
+  new THREE.MeshStandardMaterial({ color:0x020810, emissive:0x00ff88, emissiveIntensity:.7, metalness:.95, roughness:.05 })
+);
+hubCore.userData = { nodeId: '__home__' };
+hub.add(hubCore);
+
+hub.add(new THREE.Mesh(
+  new THREE.IcosahedronGeometry(1.25,1),
+  new THREE.MeshBasicMaterial({ color:0x00ff88, wireframe:true, transparent:true, opacity:.12 })
+));
+
+// Spinning rings around hub
+const ringColors = [0x00ff88, 0x00b4ff, 0x7c3aed];
+ringColors.forEach((c,i)=>{
+  const r = new THREE.Mesh(
+    new THREE.TorusGeometry(1.7+i*.5, .008, 8, 64),
+    new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:.35-i*.08 })
+  );
+  r.rotation.x = Math.PI/2 + i*.35; r.rotation.y = i*.6;
+  r.userData.ri = i;
+  hub.add(r);
+});
+
+// Hub center label
+{
+  const d = document.createElement('div');
+  d.innerHTML = `
+    <div style="text-align:center;pointer-events:none;transform:translateY(-20px)">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:1rem;font-weight:900;color:#00ff88;text-shadow:0 0 16px #00ff88;letter-spacing:1px">ARMAN SHRIVASTAVA</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:.62rem;color:#00b4ff;letter-spacing:2px;margin-top:3px">MLOPS · DEVOPS · GPU INFRA</div>
+    </div>`;
+  const obj = new CSS2DObject(d);
+  obj.position.set(0, 1.8, 0);
+  hub.add(obj);
+}
+
+/* ═══════════════════════════════════════════════
+   SATELLITE NODES
+═══════════════════════════════════════════════ */
+const NODE_DEFS = [
+  { id:'about',      label:'About Me',      color:0x00ff88, hex:'#00ff88', pos:[-5.0,  1.5,  0.5], shape:'sphere'   },
+  { id:'skills',     label:'Skills',        color:0x00b4ff, hex:'#00b4ff', pos:[ 2.5,  3.2, -3.5], shape:'icosa'    },
+  { id:'experience', label:'Experience',    color:0x7c3aed, hex:'#7c3aed', pos:[ 5.0, -0.8,  1.0], shape:'cylinder' },
+  { id:'projects',   label:'Projects',      color:0xffd700, hex:'#ffd700', pos:[-2.5, -3.2, -2.0], shape:'box'      },
+  { id:'contact',    label:'Contact',       color:0xff6b6b, hex:'#ff6b6b', pos:[ 0.5, -4.0,  2.5], shape:'torus'    },
+  { id:'academy',    label:'AIOps Academy', color:0xff4444, hex:'#ff4444', pos:[-0.5,  4.2, -2.0], shape:'cone'     },
+];
+
+const nodeObjs = [];
+
+NODE_DEFS.forEach(def=>{
+  const grp = new THREE.Group();
+  grp.position.set(...def.pos);
+  scene.add(grp);
+
+  let geo;
+  if(def.shape==='sphere')   geo = new THREE.SphereGeometry(.78,24,16);
+  else if(def.shape==='icosa')    geo = new THREE.IcosahedronGeometry(.78,0);
+  else if(def.shape==='cylinder') geo = new THREE.CylinderGeometry(.46,.56,1.25,8);
+  else if(def.shape==='box')      geo = new THREE.BoxGeometry(1.15,1.15,1.15);
+  else if(def.shape==='torus')    geo = new THREE.TorusGeometry(.58,.23,16,32);
+  else                            geo = new THREE.ConeGeometry(.66,1.35,8);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(def.color).multiplyScalar(.15),
+    emissive: new THREE.Color(def.color),
+    emissiveIntensity: .4,
+    metalness: .8, roughness: .2,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData = { nodeId: def.id, def };
+  grp.add(mesh);
+
+  // Wireframe overlay
+  grp.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color:def.color, wireframe:true, transparent:true, opacity:.1 })));
+
+  // Orbit ring
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15, .007, 8, 48),
+    new THREE.MeshBasicMaterial({ color:def.color, transparent:true, opacity:.18 })
+  );
+  ring.rotation.x = Math.PI/2; grp.add(ring);
+  ring.userData.ring = true;
+
+  // CSS2D label
+  const ld = document.createElement('div');
+  ld.className='nlabel';
+  ld.innerHTML=`<span class="nlabel-inner" style="color:${def.hex};border-color:${def.hex}">${def.label}</span>`;
+  const lobj = new CSS2DObject(ld);
+  lobj.position.set(0,1.4,0);
+  grp.add(lobj);
+
+  nodeObjs.push({ mesh, grp, mat, def, ring, baseY: def.pos[1] });
+});
+
+/* ═══════════════════════════════════════════════
+   CONNECTIONS — lines + flowing particles
+═══════════════════════════════════════════════ */
+const streams = [];
+NODE_DEFS.forEach(def=>{
+  const from = new THREE.Vector3(...def.pos);
+  const to   = new THREE.Vector3(0,0,0);
+
+  // Static line
+  const lg = new THREE.BufferGeometry().setFromPoints([from.clone(), to.clone()]);
+  scene.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color:def.color, transparent:true, opacity:.1 })));
+
+  // Flowing dots
+  const N = 6;
+  const pg = new THREE.BufferGeometry();
+  const ppos = new Float32Array(N*3);
+  pg.setAttribute('position', new THREE.BufferAttribute(ppos,3));
+  const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color:def.color, size:.1, transparent:true, opacity:.9, sizeAttenuation:true }));
+  scene.add(pts);
+  streams.push({ from, to, pts, offsets: Array.from({length:N},(_,i)=>i/N) });
+});
+
+/* ═══════════════════════════════════════════════
+   CONTENT PANELS
+═══════════════════════════════════════════════ */
+const CONTENT = {
+  about:{
+    lbl:'01 // whoami', title:'Arman Shrivastava', color:'#00ff88',
+    html:`
+      <p>Senior DevOps / Platform Engineer with <strong style="color:#fff">4+ years</strong> designing secure, scalable cloud platforms on Azure and AWS — now fully specializing in <strong style="color:#00ff88">production MLOps and GPU-accelerated ML infrastructure</strong>.</p>
+      <p>Built an end-to-end enterprise MLOps platform (MLflow, DVC, Feast, Airflow, KServe) on AKS. Currently deepening expertise across the NVIDIA AI stack — CUDA, Triton Inference Server, and distributed PyTorch training.</p>
+      <p>Creator of <strong style="color:#ff4444">AIOps Academy</strong> on YouTube — production-grade MLOps education for Indian tech professionals.</p>
+      <div class="sbar">
+        <div><span class="snum">4+</span><span class="slbl">years_exp</span></div>
+        <div><span class="snum">4</span><span class="slbl">companies</span></div>
+        <div><span class="snum">AZ-400</span><span class="slbl">certified</span></div>
+        <div><span class="snum">∞</span><span class="slbl">learning</span></div>
+      </div>
+      <h3>// links</h3>
+      <ul class="clinks">
+        <li><i class="fas fa-map-marker-alt"></i><span style="color:var(--dim)">Pune, Maharashtra, India</span></li>
+        <li><i class="fas fa-envelope"></i><a href="mailto:arman.bxm@gmail.com">arman.bxm@gmail.com</a></li>
+        <li><i class="fab fa-github"></i><a href="https://github.com/ArmanShrivastava" target="_blank">github.com/ArmanShrivastava</a></li>
+        <li><i class="fab fa-linkedin"></i><a href="https://linkedin.com/in/arman-srivastava" target="_blank">linkedin.com/in/arman-srivastava</a></li>
+      </ul>
+      <h3>// education</h3>
+      <p>B.Tech — University of Lucknow (2018–2022) · CGPA: 7.68</p>
+    `
+  },
+  skills:{
+    lbl:'02 // kubectl get skills', title:'Tech Stack', color:'#00b4ff',
+    html:`
+      <div class="scat"><div class="scat-title"><i class="fab fa-microsoft"></i> Cloud & Azure</div>
+        <div class="tags"><span class="tag g">Azure (Expert)</span><span class="tag g">AKS</span><span class="tag g">Azure ML</span><span class="tag b">AWS</span><span class="tag">Azure Front Door</span><span class="tag">App Gateway</span><span class="tag">Azure CDN</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-dharmachakra"></i> Kubernetes & Containers</div>
+        <div class="tags"><span class="tag g">Kubernetes</span><span class="tag g">Helm</span><span class="tag g">Docker</span><span class="tag">Kustomize</span><span class="tag">ArgoCD</span><span class="tag">NGINX Ingress</span><span class="tag">KServe</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-brain"></i> MLOps & ML Platform</div>
+        <div class="tags"><span class="tag b">MLflow</span><span class="tag b">DVC</span><span class="tag b">Feast</span><span class="tag b">Airflow</span><span class="tag b">Evidently AI</span><span class="tag">LightGBM</span><span class="tag">Azure ML</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-microchip"></i> GPU / AI Infra <span style="font-size:.62rem;background:rgba(124,58,237,.15);color:#a78bfa;padding:.1rem .45rem;border-radius:4px;margin-left:.3rem">building</span></div>
+        <div class="tags"><span class="tag p">NVIDIA Triton</span><span class="tag p">CUDA</span><span class="tag p">Distributed PyTorch (DDP)</span><span class="tag p">DCGM</span><span class="tag p">NVIDIA Container Toolkit</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-code-branch"></i> CI/CD & DevSecOps</div>
+        <div class="tags"><span class="tag g">GitHub Actions</span><span class="tag g">Azure DevOps</span><span class="tag">Jenkins</span><span class="tag">Trivy</span><span class="tag">SonarQube</span><span class="tag">BlackDuck</span><span class="tag">SAST/DAST</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-chart-line"></i> Observability</div>
+        <div class="tags"><span class="tag g">Prometheus</span><span class="tag g">Grafana</span><span class="tag">Loki</span><span class="tag">Jaeger</span><span class="tag">OpenTelemetry</span><span class="tag">Azure Monitor</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-layer-group"></i> Infrastructure as Code</div>
+        <div class="tags"><span class="tag g">Terraform</span><span class="tag">CloudFormation</span><span class="tag">Azure Landing Zones</span><span class="tag">Hub-Spoke</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-shield-alt"></i> Networking & Security</div>
+        <div class="tags"><span class="tag">Private Endpoints</span><span class="tag">Private DNS</span><span class="tag">VNets/NSGs</span><span class="tag">Akamai WAF</span><span class="tag">VPN Gateway</span></div>
+      </div>
+      <div class="scat"><div class="scat-title"><i class="fas fa-code"></i> Scripting</div>
+        <div class="tags"><span class="tag g">Python</span><span class="tag g">Bash/Shell</span></div>
+      </div>
+    `
+  },
+  experience:{
+    lbl:'03 // career pipeline', title:'Experience', color:'#7c3aed',
+    html:`
+      <div style="font-family:var(--mono);font-size:.72rem;color:var(--dim);margin-bottom:1.2rem">
+        <span style="color:var(--green)">●</span> CURRENT &nbsp;
+        <span style="color:rgba(0,255,136,.4)">✓</span> COMPLETED
+      </div>
+      <div class="tl">
+        <div class="tli cur">
+          <div class="tli-role">MLOps Engineer</div>
+          <div class="tli-co">🚗 Volkswagen Group</div>
+          <div class="tli-per">Jan 2026 – Present &nbsp;<span style="background:rgba(0,255,136,.1);color:var(--green);padding:.1rem .4rem;border-radius:4px;font-size:.62rem">● CURRENT</span></div>
+          <ul>
+            <li>Production MLOps infrastructure for automotive AI/ML workloads</li>
+            <li>Triton Inference Server ensembles for automotive perception models</li>
+            <li>Distributed PyTorch DDP training across GPU clusters</li>
+            <li>GPU observability: DCGM, Prometheus, Grafana, OpenTelemetry</li>
+          </ul>
+        </div>
+        <div class="tli">
+          <div class="tli-role">DevOps Engineer Specialist</div>
+          <div class="tli-co">🎓 GEDU Services, India</div>
+          <div class="tli-per">Dec 2025 – Jan 2026</div>
+          <ul>
+            <li>Azure Landing Zone (hub-spoke): firewall, VPN gateway, private DNS</li>
+            <li>Azure Front Door + App Gateway + NGINX Ingress global traffic</li>
+            <li>Modular multi-subscription Terraform infrastructure</li>
+          </ul>
+        </div>
+        <div class="tli">
+          <div class="tli-role">Software Consultant – DevOps</div>
+          <div class="tli-co">💳 ParentPay, India</div>
+          <div class="tli-per">Jul 2025 – Dec 2025</div>
+          <ul>
+            <li>Azure DevOps CI/CD pipelines for cloud & ML workloads</li>
+            <li>DevSecOps: Trivy, Kiuwan scans · Akamai WAF management</li>
+            <li>On-premise to Azure migrations · early MLOps integration</li>
+          </ul>
+        </div>
+        <div class="tli">
+          <div class="tli-role">DevOps Engineer</div>
+          <div class="tli-co">🏢 Wipro Limited</div>
+          <div class="tli-per">May 2022 – Jul 2025</div>
+          <ul>
+            <li>AKS platforms for enterprise-scale microservices</li>
+            <li>Terraform + CloudFormation: reduced deployment time by <strong style="color:var(--green)">30%</strong></li>
+            <li>Prometheus/Grafana observability: improved MTTD</li>
+            <li>Best Performer Award · Client Recognition for high-impact POC</li>
+          </ul>
+        </div>
+      </div>
+      <h3>// certifications</h3>
+      <div class="tags">
+        <span class="tag g">AZ-400 Microsoft DevOps</span>
+        <span class="tag y">Best Performer — Wipro</span>
+        <span class="tag">CKA (planned)</span>
+        <span class="tag">HashiCorp Terraform (planned)</span>
+      </div>
+    `
+  },
+  projects:{
+    lbl:'04 // deployments', title:'Featured Projects', color:'#ffd700',
+    html:`
+      <div class="pc">
+        <span class="pbadge done">✓ SHIPPED</span>
+        <div class="pc-name">SMS-AIOP — AKS Intelligent Operations</div>
+        <div class="pc-desc">End-to-end ML platform predicting AKS resource saturation with LightGBM. DVC data versioning, MLflow tracking/registry (PostgreSQL + Blob), Feast feature store (Redis online / Azure Blob offline), Airflow on KubernetesExecutor, KServe serving, Evidently AI drift detection, GitHub Actions + Azure DevOps CI/CD.</div>
+        <div class="tags"><span class="tag g">LightGBM</span><span class="tag b">MLflow</span><span class="tag b">Feast</span><span class="tag b">Airflow</span><span class="tag">KServe</span><span class="tag">DVC</span><span class="tag">Evidently AI</span><span class="tag">Redis</span><span class="tag">PostgreSQL</span></div>
+        <a href="https://github.com/ArmanShrivastava" target="_blank" class="gh-link"><i class="fab fa-github"></i> View on GitHub</a>
+      </div>
+      <div class="pc">
+        <span class="pbadge wip">⚡ IN PROGRESS</span>
+        <div class="pc-name">GPU Predictive Maintenance Platform</div>
+        <div class="pc-desc">Automotive predictive-maintenance pipeline with distributed PyTorch DDP training, Triton Inference Server ensembles (BLS + scheduler modes), and full GPU observability: DCGM, OpenTelemetry, Prometheus, Grafana, Loki, Jaeger. Orchestrated by Airflow. NVIDIA stack capstone.</div>
+        <div class="tags"><span class="tag p">Triton Ensembles</span><span class="tag p">PyTorch DDP</span><span class="tag p">DCGM</span><span class="tag">OpenTelemetry</span><span class="tag">Loki</span><span class="tag">Jaeger</span><span class="tag b">Airflow</span></div>
+        <a href="https://github.com/ArmanShrivastava" target="_blank" class="gh-link"><i class="fab fa-github"></i> View on GitHub</a>
+      </div>
+      <div class="pc">
+        <span class="pbadge done">✓ SHIPPED</span>
+        <div class="pc-name">Azure Landing Zone Platform</div>
+        <div class="pc-desc">Enterprise hub-spoke ALZ with centralized firewall, VPN gateway, private DNS, governance controls, and modular multi-subscription Terraform across all environments.</div>
+        <div class="tags"><span class="tag g">Terraform</span><span class="tag g">Azure</span><span class="tag">Hub-Spoke</span><span class="tag">Private Endpoints</span></div>
+        <a href="https://github.com/ArmanShrivastava" target="_blank" class="gh-link"><i class="fab fa-github"></i> View on GitHub</a>
+      </div>
+      <div class="pc">
+        <span class="pbadge done">✓ SHIPPED</span>
+        <div class="pc-name">Azure DevOps CI/CD Framework</div>
+        <div class="pc-desc">Standardized reusable CI/CD framework with built-in SAST/DAST security gates, container image signing, Trivy scanning, and multi-environment deployment strategies.</div>
+        <div class="tags"><span class="tag">Azure DevOps</span><span class="tag">GitHub Actions</span><span class="tag">Trivy</span><span class="tag">SonarQube</span></div>
+        <a href="https://github.com/ArmanShrivastava" target="_blank" class="gh-link"><i class="fab fa-github"></i> View on GitHub</a>
+      </div>
+    `
+  },
+  contact:{
+    lbl:'08 // ping arman', title:'Initialize Connection', color:'#ff6b6b',
+    html:`
+      <p>Open to <strong style="color:#fff">MLOps Engineer</strong>, Platform Engineering, and GPU infrastructure roles. Remote-friendly & open to relocation.</p>
+      <ul class="clinks">
+        <li><i class="fas fa-envelope"></i><a href="mailto:arman.bxm@gmail.com">arman.bxm@gmail.com</a></li>
+        <li><i class="fab fa-github"></i><a href="https://github.com/ArmanShrivastava" target="_blank">github.com/ArmanShrivastava</a></li>
+        <li><i class="fab fa-linkedin"></i><a href="https://linkedin.com/in/arman-srivastava" target="_blank">linkedin.com/in/arman-srivastava</a></li>
+        <li><i class="fab fa-youtube" style="color:#ff4444"></i><a href="https://www.youtube.com/@AIOpsAcademy" target="_blank">@AIOpsAcademy</a></li>
+        <li><i class="fas fa-map-marker-alt"></i><span style="color:var(--dim)">Pune, Maharashtra, India</span></li>
+      </ul>
+      <h3>// send a message</h3>
+      <form onsubmit="handleContact(event)">
+        <label class="cflbl">// name</label>
+        <input class="cfi" id="cfn" placeholder="Jane Smith" required>
+        <label class="cflbl">// email</label>
+        <input class="cfi" type="email" id="cfe" placeholder="jane@company.com" required>
+        <label class="cflbl">// subject</label>
+        <input class="cfi" id="cfs" placeholder="MLOps Engineer Role — Acme Corp" required>
+        <label class="cflbl">// message</label>
+        <textarea class="cfta" id="cfm" placeholder="Hi Arman, we're building a production ML platform..."></textarea>
+        <button type="submit" class="btn-send"><i class="fas fa-paper-plane"></i> Send Message</button>
+      </form>
+    `
+  },
+  academy:{
+    lbl:'06 // youtube', title:'AIOps Academy', color:'#ff4444',
+    html:`
+      <div class="ytcard">
+        <div class="yticon"><i class="fab fa-youtube"></i></div>
+        <div class="ytname">@AIOpsAcademy</div>
+        <div class="ytdesc">MLOps and DevOps education for Indian tech professionals. Production ML platforms, Kubernetes, cloud-native infra, GPU computing — the stuff that actually matters in industry.</div>
+        <a href="https://www.youtube.com/@AIOpsAcademy" target="_blank" class="ytbtn"><i class="fab fa-youtube"></i> Subscribe on YouTube</a>
+      </div>
+      <h3>// topics</h3>
+      <div class="tags">
+        <span class="tag g">MLOps</span><span class="tag b">Kubernetes</span><span class="tag">Azure</span>
+        <span class="tag">Terraform</span><span class="tag p">GPU Infrastructure</span>
+        <span class="tag r">NVIDIA Stack</span><span class="tag">CI/CD</span><span class="tag">DevSecOps</span>
+      </div>
+      <h3>// mission</h3>
+      <p>Practical, production-grade content for Indian tech professionals transitioning into cloud-native and ML engineering. No fluff — real deployments, real debugging, real architecture decisions.</p>
+    `
+  },
+};
+
+window.openPanel = function(id){
+  const c = CONTENT[id]; if(!c) return;
+  document.getElementById('ph-lbl').textContent   = c.lbl;
+  document.getElementById('ph-lbl').style.color   = c.color;
+  document.getElementById('ph-title').textContent = c.title;
+  document.getElementById('pb').innerHTML         = c.html;
+  document.getElementById('panel').classList.add('open');
+  document.getElementById('ph').style.borderBottomColor = c.color+'22';
+  controls.autoRotate = false;
+};
+
+window.closePanel = function(skipReset){
+  document.getElementById('panel').classList.remove('open');
+  if(!skipReset){
+    controls.autoRotate = true;
+    activeId = null;
+    nodeObjs.forEach(n=>{ n.mat.emissiveIntensity = .4; });
+  }
+};
+
+window.handleContact = function(e){
+  e.preventDefault();
+  const n=document.getElementById('cfn').value,
+        em=document.getElementById('cfe').value,
+        s=document.getElementById('cfs').value,
+        m=document.getElementById('cfm').value;
+  window.open(`mailto:arman.bxm@gmail.com?subject=${encodeURIComponent(s)}&body=${encodeURIComponent('From: '+n+' ('+em+')\n\n'+m)}`,'_blank');
+};
+
+/* ═══════════════════════════════════════════════
+   CAMERA ANIMATION
+═══════════════════════════════════════════════ */
+let activeId     = null;
+let camAnimating = false;
+const camTo   = new THREE.Vector3();
+const lookTo  = new THREE.Vector3();
+const HOME_CAM  = new THREE.Vector3(0, 5, 16);
+const HOME_LOOK = new THREE.Vector3(0, 0, 0);
+
+function flyHome(){
+  camTo.copy(HOME_CAM);
+  lookTo.copy(HOME_LOOK);
+  camAnimating = true;
+  activeId = null;
+  nodeObjs.forEach(n=>{ n.mat.emissiveIntensity = .4; });
+  window.closePanel();
+  controls.autoRotate = true;
+}
+
+function flyToNode(id){
+  const node = nodeObjs.find(n=>n.def.id===id); if(!node) return;
+  const npos = new THREE.Vector3().copy(node.grp.position);
+  const dir  = npos.clone().normalize();
+  camTo.copy(npos).add(dir.multiplyScalar(5.5));
+  lookTo.copy(npos);
+  camAnimating = true;
+}
+
+/* ═══════════════════════════════════════════════
+   RAYCASTER + INTERACTION
+═══════════════════════════════════════════════ */
+const raycaster = new THREE.Raycaster();
+const mouse     = new THREE.Vector2();
+const clickMeshes = [hubCore, ...nodeObjs.map(n=>n.mesh)];
+let   hoverId   = null;
+const cur       = document.getElementById('cur');
+
+interactEl.addEventListener('mousemove', e=>{
+  mouse.x =  (e.clientX/W())*2-1;
+  mouse.y = -(e.clientY/H())*2+1;
+  cur.style.left = e.clientX+'px';
+  cur.style.top  = e.clientY+'px';
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickMeshes, true);
+  if(hits.length){
+    hoverId = hits[0].object.userData.nodeId;
+    document.body.style.cursor='pointer';
+    cur.classList.add('h');
+  } else {
+    hoverId = null;
+    document.body.style.cursor='';
+    cur.classList.remove('h');
+  }
+});
+
+interactEl.addEventListener('click', e=>{
+  if(e.target.closest('#panel')||e.target.closest('#topbar')) return;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickMeshes, true);
+  if(hits.length){
+    const id = hits[0].object.userData.nodeId;
+    if(id === '__home__'){
+      flyHome();
+      return;
+    }
+    activeId = id;
+    nodeObjs.forEach(n=>{ n.mat.emissiveIntensity = n.def.id===id ? .95 : .15; });
+    flyToNode(id);
+    window.openPanel(id);
+  }
+});
+
+window.addEventListener('keydown', e=>{
+  if(e.key==='Escape') window.closePanel();
+});
+
+window.addEventListener('touchend', e=>{
+  if(e.changedTouches.length===0) return;
+  const t = e.changedTouches[0];
+  mouse.x =  (t.clientX/W())*2-1;
+  mouse.y = -(t.clientY/H())*2+1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(clickMeshes);
+  if(hits.length){ const id=hits[0].object.userData.nodeId; window.openPanel(id); }
+});
+
+window.addEventListener('resize',()=>{
+  camera.aspect = W()/H(); camera.updateProjectionMatrix();
+  renderer.setSize(W(),H()); css2d.setSize(W(),H()); composer.setSize(W(),H());
+});
+
+/* ═══════════════════════════════════════════════
+   ANIMATION LOOP
+═══════════════════════════════════════════════ */
+const clock = new THREE.Clock();
+
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  // ── Hub ──
+  hub.rotation.y = t*.18;
+  hub.children.forEach(c=>{
+    if(c.userData.ri!==undefined){
+      c.rotation.z = t*(.28+c.userData.ri*.14);
+      c.rotation.x = Math.PI/2 + c.userData.ri*.35 + t*.06;
+    }
+  });
+  hubCore.scale.setScalar(1+Math.sin(t*2.2)*.04);
+
+  // ── Nodes ──
+  nodeObjs.forEach((n,i)=>{
+    n.grp.position.y = n.baseY + Math.sin(t*.75+i*1.3)*.28;
+    n.mesh.rotation.y = t*(.35+i*.08);
+    n.mesh.rotation.x = t*.12;
+    // Ring spin
+    n.ring.rotation.z = t*(.2+i*.04);
+
+    if(n.def.id===hoverId && n.def.id!==activeId){
+      n.mat.emissiveIntensity = .75 + Math.sin(t*5)*.1;
+    } else if(n.def.id!==activeId){
+      n.mat.emissiveIntensity = .4;
+    }
+  });
+
+  // ── Stream particles ──
+  streams.forEach((s,si)=>{
+    const pos = s.pts.geometry.attributes.position;
+    s.offsets = s.offsets.map((o,i)=>{
+      const no = (o + .005 + si*.0004)%1;
+      const p  = s.from.clone().lerp(s.to, no);
+      pos.setXYZ(i, p.x, p.y, p.z);
+      return no;
+    });
+    pos.needsUpdate = true;
+  });
+
+  // ── Camera fly-to ──
+  if(camAnimating){
+    camera.position.lerp(camTo, .045);
+    controls.target.lerp(lookTo, .045);
+    if(camera.position.distanceTo(camTo) < .15) camAnimating = false;
+  }
+
+  controls.update();
+  composer.render();
+  css2d.render(scene, camera);
+  updateRay();
+}
+animate();
+</script>
+</body>
+</html>
